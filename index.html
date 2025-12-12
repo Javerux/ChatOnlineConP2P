@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Online P2P</title>
+    <style>
+        body{
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: linear-gradient(to right, rgb(255, 78, 78), rgb(253, 182, 50));
+        }
+        #chat { border: 1px solid #ccc; height: 300px; overflow-y: scroll; padding: 10px; margin-bottom: 10px; }
+        input[type="text"] { width: 70%; padding: 5px; }
+        button { padding: 5px 10px; }
+        #my-id { font-weight: bold; margin-bottom: 10px; }
+        #name-section { display: block; }
+        #chat-section { display: none; }
+        
+    </style>
+</head>
+<body>
+    <h1>Chat Online P2P</h1>
+    
+    <!-- Sección para ingresar nombre -->
+    <div id="name-section">
+        <p>Ingresa tu nombre para comenzar:</p>
+        <input type="text" id="my-name" placeholder="Tu nombre">
+        <button onclick="setName()">Continuar</button>
+    </div>
+    
+    <!-- Sección del chat (oculta hasta ingresar nombre) -->
+    <div id="chat-section">
+        <p>Tu ID único: <span id="my-id"></span></p>
+        <p>Ingresa el ID de la otra persona para conectarte:</p>
+        <input type="text" id="peer-id" placeholder="ID del otro usuario">
+        <button onclick="connect()">Conectar</button>
+        <div id="chat"></div>
+        <input type="text" id="message" placeholder="Escribe tu mensaje" onkeypress="if(event.key==='Enter') sendMessage()">
+        <button onclick="sendMessage()">Enviar</button>
+    </div>
+
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <script>
+        const peer = new Peer(); // Crea una instancia de PeerJS
+        let conn; // Conexión activa
+        let myName = ''; // Nombre propio
+        let otherName = 'Amigo'; // Nombre del otro (por defecto)
+
+        // Muestra el ID único al cargar
+        peer.on('open', function(id) {
+            document.getElementById('my-id').textContent = id;
+        });
+
+        // Maneja conexiones entrantes
+        peer.on('connection', function(connection) {
+            conn = connection;
+            setupConnection();
+        });
+
+        // Función para establecer el nombre y mostrar el chat
+        function setName() {
+            myName = document.getElementById('my-name').value.trim();
+            if (myName) {
+                document.getElementById('name-section').style.display = 'none';
+                document.getElementById('chat-section').style.display = 'block';
+            } else {
+                alert('Por favor, ingresa un nombre.');
+            }
+        }
+
+        // Función para conectar a otro peer
+        function connect() {
+            const peerId = document.getElementById('peer-id').value;
+            if (peerId) {
+                conn = peer.connect(peerId);
+                setupConnection();
+            }
+        }
+
+        // Configura la conexión para recibir y enviar datos
+        function setupConnection() {
+            conn.on('open', function() {
+                // Envía el nombre propio como primer mensaje
+                conn.send({ type: 'name', value: myName });
+                document.getElementById('chat').innerHTML += '<p>Conectado!</p>';
+            });
+
+            conn.on('data', function(data) {
+                if (data.type === 'name') {
+                    // Recibe el nombre del otro
+                    otherName = data.value;
+                } else if (data.type === 'message') {
+                    // Recibe un mensaje normal
+                    document.getElementById('chat').innerHTML += '<p><strong>' + otherName + ':</strong> ' + data.value + '</p>';
+                    document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+                }
+            });
+        }
+
+        // Envía un mensaje
+        function sendMessage() {
+            const message = document.getElementById('message').value;
+            if (conn && message) {
+                conn.send({ type: 'message', value: message });
+                document.getElementById('chat').innerHTML += '<p><strong>Tú:</strong> ' + message + '</p>';
+                document.getElementById('message').value = '';
+                document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>
